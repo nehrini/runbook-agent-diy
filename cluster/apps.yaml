@@ -1,0 +1,66 @@
+# Practice apps for the runbook agent. Two are broken on purpose.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+---
+# Healthy
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: shop
+spec:
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.27-alpine
+---
+# Broken: stops at startup because DATABASE_URL is missing
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+  namespace: shop
+spec:
+  selector:
+    matchLabels:
+      app: checkout
+  template:
+    metadata:
+      labels:
+        app: checkout
+    spec:
+      containers:
+        - name: checkout
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - 'if [ -z "$DATABASE_URL" ]; then echo "FATAL: DATABASE_URL is not set"; exit 1; fi; sleep infinity'
+---
+# Broken: typo in the image tag (alpnie)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: search
+  namespace: shop
+spec:
+  selector:
+    matchLabels:
+      app: search
+  template:
+    metadata:
+      labels:
+        app: search
+    spec:
+      containers:
+        - name: search
+          image: nginx:1.27-alpnie

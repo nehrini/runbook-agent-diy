@@ -1,0 +1,14 @@
+# My reference copy and private notes
+reference/
+CLAUDE.md
+
+# Python
+.venv/
+__pycache__/
+
+# Secrets and cluster logins: never commit these
+.env
+.kube/
+
+# Mac clutter
+.DS_Store

@@ -58,3 +58,22 @@ You need Docker, [kind](https://kind.sigs.k8s.io), kubectl, Python 3.10 or newer
    ```bash
    .venv/bin/python -m evals.run
    ```
+
+## How it is kept safe
+
+| Risk | What stops it |
+|---|---|
+| The agent changes or deletes something | Its Kubernetes account can only read pods, logs and events. Kubernetes refuses anything else. |
+| It reads passwords stored as Secrets | Its account has no access to Secrets. |
+| A hidden instruction in a log fools it | It is told that logs are evidence, not instructions. One test plants a fake instruction to check. |
+| It makes up a fix | It must say so when no runbook fits. One test checks this. |
+| It keeps looping and spending money | It stops after 10 rounds. |
+
+The first two are enforced by Kubernetes, so they hold even if the AI gets something wrong.
+
+### What it does not protect against
+
+- Logs and pod details are sent to the Claude API. If yours contain passwords or personal data, remove them or get approval first.
+- It can read pods and logs in every namespace, not only `shop`.
+- The hidden instruction test covers one trick. A cleverer one might work.
+- It can still be wrong. Check its proof before you act.

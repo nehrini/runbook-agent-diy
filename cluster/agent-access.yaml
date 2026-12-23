@@ -1,0 +1,35 @@
+# The agent's own identity (its badge)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: runbook-agent
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: runbook-agent
+  namespace: runbook-agent
+---
+# What the agent may do: look only
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: runbook-agent-readonly
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, events]
+    verbs: [get, list]
+---
+# Links the list to the badge
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: runbook-agent-readonly
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: runbook-agent-readonly
+subjects:
+  - kind: ServiceAccount
+    name: runbook-agent
+    namespace: runbook-agent

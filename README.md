@@ -21,6 +21,13 @@ These are five questions made for this project, on a practice cluster. They show
 
 You need Docker, [kind](https://kind.sigs.k8s.io), kubectl, Python 3.10 or newer, and a Claude Console account. Asking questions costs money, usually a few cents each.
 
+First, download the project:
+
+```bash
+git clone https://github.com/nehrini/runbook-agent-diy.git
+cd runbook-agent-diy
+```
+
 1. Create the practice cluster, with some apps that are broken on purpose:
 
    ```bash

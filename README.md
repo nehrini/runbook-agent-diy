@@ -28,7 +28,13 @@ You need Docker, [kind](https://kind.sigs.k8s.io), kubectl, Python 3.10 or newer
    kubectl apply -f cluster/apps.yaml -f cluster/agent-access.yaml
    ```
 
-2. Install the Claude library:
+2. Install the Claude library. Check your Python version first:
+
+   ```bash
+   python3 --version
+   ```
+
+   If it is older than 3.10, use a newer one in the first line below, such as `python3.14`:
 
    ```bash
    python3 -m venv .venv

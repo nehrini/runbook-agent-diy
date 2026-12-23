@@ -14,9 +14,12 @@ def git(*args):
     return subprocess.run(["git", *args], cwd=HERE.parent, capture_output=True, text=True).stdout.strip()
 
 
-# 1. Mark one answer: which words are missing?
-def missing_words(case, answer):
-    return [word for word in case["must_say"] if word.lower() not in answer.lower()]
+# 1. Mark one answer: what is wrong with it? An empty list means it passed.
+def find_problems(case, answer, looks):
+    problems = [f"did not say {word}" for word in case["must_say"] if word.lower() not in answer.lower()]
+    if len(looks) > case["max_looks"]:
+        problems.append(f"took {len(looks)} looks, the limit is {case['max_looks']}")
+    return problems
 
 
 # 2. Ask every question and mark each answer
@@ -24,16 +27,17 @@ def run(cases, client):
     results = []
     for case in cases:
         print(f"\n{case['id']}")
+        looks = []
         try:
-            answer = ask(case["question"], client)
+            answer = ask(case["question"], client, looks)
         except anthropic.APIError as error:  # a connection problem is not a wrong answer
             print(f"  ERROR {error}")
-            results.append({"id": case["id"], "result": "error", "missing": [], "answer": str(error)})
+            results.append({"id": case["id"], "result": "error", "problems": [], "looks": looks, "answer": str(error)})
             continue
-        missing = missing_words(case, answer)
-        result = "fail" if missing else "pass"
-        print(f"  {result.upper()}" + (f"  missing: {', '.join(missing)}" if missing else ""))
-        results.append({"id": case["id"], "result": result, "missing": missing, "answer": answer})
+        problems = find_problems(case, answer, looks)
+        result = "fail" if problems else "pass"
+        print(f"  {result.upper()}, {len(looks)} looks" + "".join(f"\n    - {problem}" for problem in problems))
+        results.append({"id": case["id"], "result": result, "problems": problems, "looks": looks, "answer": answer})
     return results
 
 

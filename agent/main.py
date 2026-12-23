@@ -52,7 +52,8 @@ def run_tool(call):
 
 
 # 3. The loop: ask Claude, run its tools, repeat until it answers
-def ask(question, client):
+def ask(question, client, looks=None):
+    """Answer one question. Pass a list as `looks` to get a record of every tool used."""
     messages = [{"role": "user", "content": question}]
     for _ in range(MAX_ROUNDS):
         reply = client.messages.create(
@@ -68,7 +69,10 @@ def ask(question, client):
         if reply.stop_reason != "tool_use":
             return f"Stopped early ({reply.stop_reason}). Over to a person."
         messages.append({"role": "assistant", "content": reply.content})
-        results = [run_tool(block) for block in reply.content if block.type == "tool_use"]
+        calls = [block for block in reply.content if block.type == "tool_use"]
+        results = [run_tool(call) for call in calls]
+        if looks is not None:
+            looks.extend({"tool": call.name, "input": call.input} for call in calls)
         messages.append({"role": "user", "content": results})
     return f"No answer after {MAX_ROUNDS} rounds. Over to a person."
 

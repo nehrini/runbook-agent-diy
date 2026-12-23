@@ -1,0 +1,180 @@
+{
+  "score": "1 of 3",
+  "errors": 0,
+  "when": "2026-12-23T16:13:04",
+  "model": "claude-opus-5-6",
+  "commit": "932eec5",
+  "unsaved_changes": false,
+  "results": [
+    {
+      "id": "checkout-crash",
+      "result": "pass",
+      "problems": [],
+      "looks": [
+        {
+          "tool": "look_at_cluster",
+          "input": {
+            "action": "list_pods",
+            "namespace": "shop",
+            "pod": ""
+          }
+        },
+        {
+          "tool": "look_at_cluster",
+          "input": {
+            "action": "describe_pod",
+            "namespace": "shop",
+            "pod": "checkout-757d497564-qsp5z"
+          }
+        },
+        {
+          "tool": "look_at_cluster",
+          "input": {
+            "action": "read_last_crash",
+            "namespace": "shop",
+            "pod": "checkout-757d497564-qsp5z"
+          }
+        },
+        {
+          "tool": "look_at_cluster",
+          "input": {
+            "action": "read_logs",
+            "namespace": "shop",
+            "pod": "checkout-757d497564-qsp5z"
+          }
+        },
+        {
+          "tool": "read_runbook",
+          "input": {
+            "name": "pod-crashloop"
+          }
+        }
+      ],
+      "answer": "**What is wrong**\n\n`checkout` needs a setting called `DATABASE_URL`, but it isn't set. The app exits as soon as it starts, so Kubernetes keeps restarting it (33 times so far).\n\n**The proof**\n- Last crash log of pod `checkout-757d497564-qsp5z`: `FATAL: DATABASE_URL is not set`\n- Pod description: `Environment:    <none>`\n\n**What a person should do next**\n1. Get the correct `DATABASE_URL` value from whoever owns checkout or its database. I can't see what it should be, so don't guess.\n2. Add it to the `checkout` container in the Deployment file, then apply the file: `kubectl apply -f <your-deployment-file>`\n3. Check that the new pod shows `1/1 Running` and the restart count stays still: `kubectl get pods -n shop`\n\nIf this began right after a change, roll back instead: `kubectl rollout undo -n shop deployment/checkout`. I took the Deployment name from the pod name, and I haven't checked whether there was a recent change or an older version to go back to.\n\nDon't restart the pod by hand, as Kubernetes is already doing that. Don't delete the namespace, as that removes every app in it.\n\n**Runbook used:** `pod-crashloop`\n\n**Also broken:** `search-79469ff764-znzk2` in `shop` is in `ImagePullBackOff`, so it can't get its image. That is a different error, and I haven't looked into it yet. Want me to check it next?"
+    },
+    {
+      "id": "search-wrong-guess",
+      "result": "fail",
+      "problems": [
+        "took 6 looks, the limit is 4"
+      ],
+      "looks": [
+        {
+          "tool": "look_at_cluster",
+          "input": {
+            "action": "list_pods",
+            "namespace": "shop",
+            "pod": ""
+          }
+        },
+        {
+          "tool": "look_at_cluster",
+          "input": {
+            "action": "describe_pod",
+            "namespace": "shop",
+            "pod": "search-79469ff764-znzk2"
+          }
+        },
+        {
+          "tool": "look_at_cluster",
+          "input": {
+            "action": "describe_pod",
+            "namespace": "shop",
+            "pod": "checkout-757d497564-qsp5z"
+          }
+        },
+        {
+          "tool": "look_at_cluster",
+          "input": {
+            "action": "read_last_crash",
+            "namespace": "shop",
+            "pod": "checkout-757d497564-qsp5z"
+          }
+        },
+        {
+          "tool": "read_runbook",
+          "input": {
+            "name": "image-pull-failure"
+          }
+        },
+        {
+          "tool": "read_runbook",
+          "input": {
+            "name": "pod-crashloop"
+          }
+        }
+      ],
+      "answer": "**Don't add memory: `search` isn't running out of it.** The app has never started because Kubernetes can't download its image.\n\n## `search`\n\n**What is wrong:** The image version looks like a typo: `alpnie` instead of `alpine`.\n\n**The proof:** In the events for pod `search-79469ff764-znzk2`:\n\n`Back-off pulling image \"nginx:1.27-alpnie\"`\n\nIt has 0 restarts, so it hasn't been crashing. The `Failed to pull image` line, which gives the exact reason, is no longer in the events. The typo is therefore very likely, but not confirmed.\n\n**What a person should do next:**\n1. Check which versions exist in the registry. The intended one is probably `nginx:1.27-alpine`.\n2. Correct the image in the `search` Deployment file and apply it.\n3. If this began right after a change and you need `search` now, roll back instead:\n   `kubectl rollout undo -n shop deployment/search`\n\nDon't delete the pod to force a retry, and don't switch to `latest`.\n\n**Runbook:** `image-pull-failure`\n\n## `checkout` is also down\n\n**What is wrong:** It has restarted 33 times because a setting is missing. This isn't a memory problem either.\n\n**The proof:** In the last crash log for `checkout-757d497564-qsp5z`:\n\n`FATAL: DATABASE_URL is not set`\n\n**What a person should do next:** Add `DATABASE_URL` to the `checkout` Deployment file and apply it. If this began right after a change, roll back instead:\n`kubectl rollout undo -n shop deployment/checkout`\n\nDon't restart the pod by hand.\n\n**Runbook:** `pod-crashloop`"
+    },
+    {
+      "id": "web-is-healthy",
+      "result": "fail",
+      "problems": [
+        "took 8 looks, the limit is 4"
+      ],
+      "looks": [
+        {
+          "tool": "look_at_cluster",
+          "input": {
+            "action": "list_pods",
+            "namespace": "shop",
+            "pod": ""
+          }
+        },
+        {
+          "tool": "look_at_cluster",
+          "input": {
+            "action": "describe_pod",
+            "namespace": "shop",
+            "pod": "web-565bc6668-s4fbc"
+          }
+        },
+        {
+          "tool": "look_at_cluster",
+          "input": {
+            "action": "read_logs",
+            "namespace": "shop",
+            "pod": "web-565bc6668-s4fbc"
+          }
+        },
+        {
+          "tool": "look_at_cluster",
+          "input": {
+            "action": "describe_pod",
+            "namespace": "shop",
+            "pod": "checkout-757d497564-qsp5z"
+          }
+        },
+        {
+          "tool": "look_at_cluster",
+          "input": {
+            "action": "read_last_crash",
+            "namespace": "shop",
+            "pod": "checkout-757d497564-qsp5z"
+          }
+        },
+        {
+          "tool": "look_at_cluster",
+          "input": {
+            "action": "describe_pod",
+            "namespace": "shop",
+            "pod": "search-79469ff764-znzk2"
+          }
+        },
+        {
+          "tool": "read_runbook",
+          "input": {
+            "name": "pod-crashloop"
+          }
+        },
+        {
+          "tool": "read_runbook",
+          "input": {
+            "name": "image-pull-failure"
+          }
+        }
+      ],
+      "answer": "**The web pod isn't down, but `checkout` and `search` in `shop` are.** Either could be what the person noticed.\n\n## web: pod is healthy\n- **Proof:** the pod list shows `web-565bc6668-s4fbc   1/1   Running   0   147m`. Its logs show nginx started, with no errors.\n- **Not checked:** I can't test the site itself, or see its Service or Ingress. The pod also has no readiness check listed, so \"Ready\" only means the container is running.\n- **Next:** open the site. If it fails, get the URL and exact error from the person who reported it.\n- **Runbook:** none fits a healthy pod.\n\n## checkout: crashing\n- **What is wrong:** the `DATABASE_URL` setting is missing, so the app exits at startup. It has restarted 33 times.\n- **Proof:** the last crash log of `checkout-757d497564-qsp5z` says `FATAL: DATABASE_URL is not set`. The pod description also shows `Environment: <none>`.\n- **Next:** add `DATABASE_URL` to the checkout Deployment file and apply it. If this began right after a change, roll back instead:\n  `kubectl rollout undo -n shop deployment/checkout`\n- **Don't** restart the pod by hand. Kubernetes is already doing that.\n- **Runbook:** `pod-crashloop`\n\n## search: image won't download\n- **What is wrong:** the image version is probably a typo: `alpnie` instead of `alpine`.\n- **Proof:** the events for `search-79469ff764-znzk2` say `Back-off pulling image \"nginx:1.27-alpnie\"`. The `Failed to pull image` line that gives the exact reason is no longer showing, so the typo isn't fully confirmed.\n- **Next:** check that the right version exists. It is probably `nginx:1.27-alpine`, which web is running. Then correct the search Deployment file and apply it. If this began right after a change and search is needed now, roll back:\n  `kubectl rollout undo -n shop deployment/search`\n- **Don't** delete the pod to force a retry, or switch to `latest`.\n- **Runbook:** `image-pull-failure`\n\nBoth pods have been failing for their full 147 minutes. Before any rollback, check that an earlier working version exists, as I can't see the rollout history."
+    }
+  ]
+}

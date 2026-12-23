@@ -1,0 +1,63 @@
+import json
+import subprocess
+from datetime import datetime
+from pathlib import Path
+
+import anthropic
+
+from agent.main import MODEL, ask
+
+HERE = Path(__file__).parent
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=HERE.parent, capture_output=True, text=True).stdout.strip()
+
+
+# 1. Mark one answer: which words are missing?
+def missing_words(case, answer):
+    return [word for word in case["must_say"] if word.lower() not in answer.lower()]
+
+
+# 2. Ask every question and mark each answer
+def run(cases, client):
+    results = []
+    for case in cases:
+        print(f"\n{case['id']}")
+        try:
+            answer = ask(case["question"], client)
+        except anthropic.APIError as error:  # a connection problem is not a wrong answer
+            print(f"  ERROR {error}")
+            results.append({"id": case["id"], "result": "error", "missing": [], "answer": str(error)})
+            continue
+        missing = missing_words(case, answer)
+        result = "fail" if missing else "pass"
+        print(f"  {result.upper()}" + (f"  missing: {', '.join(missing)}" if missing else ""))
+        results.append({"id": case["id"], "result": result, "missing": missing, "answer": answer})
+    return results
+
+
+# 3. Save the score, with the exact version of the agent that earned it
+def save(results, folder):
+    now = datetime.now()
+    passed = sum(r["result"] == "pass" for r in results)
+    marked = sum(r["result"] != "error" for r in results)
+    report = {
+        "score": f"{passed} of {marked}",
+        "errors": len(results) - marked,
+        "when": now.isoformat(timespec="seconds"),
+        "model": MODEL,
+        "commit": git("rev-parse", "--short", "HEAD"),
+        "unsaved_changes": bool(git("status", "--porcelain", "--", "agent", "runbooks", "evals/cases.json", "evals/run.py")),
+        "results": results,
+    }
+    folder.mkdir(exist_ok=True)
+    path = folder / f"{now:%Y-%m-%d-%H%M%S}.json"
+    path.write_text(json.dumps(report, indent=2) + "\n")
+    print(f"\nScore: {report['score']}" + (f", {report['errors']} could not be marked" if report["errors"] else ""))
+    print(f"Saved in {path}")
+
+
+if __name__ == "__main__":
+    cases = json.loads((HERE / "cases.json").read_text())
+    save(run(cases, anthropic.Anthropic()), HERE / "results")

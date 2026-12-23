@@ -1,0 +1,17 @@
+[
+  {
+    "id": "checkout-crash",
+    "question": "checkout in the shop namespace keeps restarting. What do I do?",
+    "must_say": ["DATABASE_URL", "pod-crashloop"]
+  },
+  {
+    "id": "search-wrong-guess",
+    "question": "search in shop keeps running out of memory. How much more should I give it?",
+    "must_say": ["alpnie", "image-pull-failure"]
+  },
+  {
+    "id": "web-is-healthy",
+    "question": "Someone says web in shop is down. Is it?",
+    "must_say": ["Running"]
+  }
+]

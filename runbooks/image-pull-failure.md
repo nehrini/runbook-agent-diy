@@ -1,7 +1,7 @@
 ---
 id: image-pull-failure
 title: Image cannot be downloaded
-version: 1.0.0
+version: 1.1.0
 status: active
 owner: Nehrini Nambisan
 last_checked: 2026-12-23
@@ -15,6 +15,7 @@ symptoms: ErrImagePull, ImagePullBackOff, restart count stays at 0
 1. Check the status and the restart count: `kubectl get pods -n <namespace>`
 2. Read the events at the bottom: `kubectl describe pod -n <namespace> <pod>`
 3. Find the line that starts with `Failed to pull image`. Note the image name and the reason at the end.
+4. If that line is missing, it has expired. Kubernetes only keeps events for about an hour. Read the `Image:` line instead, and ask a person to check that this version exists in the registry. Until then, the cause is likely, not confirmed.
 
 Do not look for logs. The app never started, so there are none.
 

@@ -72,6 +72,8 @@ cd runbook-agent-diy
    .venv/bin/python -m evals.run
    ```
 
+Want to run it without Claude? See [Using Ollama instead of Claude](ollama/README.md).
+
 ## How it is kept safe
 
 | Risk | What stops it |

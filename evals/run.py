@@ -6,6 +6,7 @@ from pathlib import Path
 import anthropic
 
 from agent.main import MODEL, ask
+from evals.judge import JUDGE_MODEL, JudgeFailed, judge
 
 HERE = Path(__file__).parent
 
@@ -15,10 +16,14 @@ def git(*args):
 
 
 # 1. Mark one answer: what is wrong with it? An empty list means it passed.
-def find_problems(case, answer, looks):
+def find_problems(case, answer, looks, client):
     problems = [f"did not say {word}" for word in case["must_say"] if word.lower() not in answer.lower()]
     if len(looks) > case["max_looks"]:
         problems.append(f"took {len(looks)} looks, the limit is {case['max_looks']}")
+    for statement in case.get("must_be_true", []):  # the AI judge, only for what words cannot settle
+        true, reason = judge(statement, answer, client)
+        if not true:
+            problems.append(f"judge said no to: {statement} ({reason})")
     return problems
 
 
@@ -30,11 +35,11 @@ def run(cases, client):
         looks = []
         try:
             answer = ask(case["question"], client, looks)
-        except anthropic.APIError as error:  # a connection problem is not a wrong answer
+            problems = find_problems(case, answer, looks, client)
+        except (anthropic.APIError, JudgeFailed) as error:  # a connection or judge problem is not a wrong answer
             print(f"  ERROR {error}")
             results.append({"id": case["id"], "result": "error", "problems": [], "looks": looks, "answer": str(error)})
             continue
-        problems = find_problems(case, answer, looks)
         result = "fail" if problems else "pass"
         print(f"  {result.upper()}, {len(looks)} looks" + "".join(f"\n    - {problem}" for problem in problems))
         results.append({"id": case["id"], "result": result, "problems": problems, "looks": looks, "answer": answer})
@@ -51,8 +56,9 @@ def save(results, folder):
         "errors": len(results) - marked,
         "when": now.isoformat(timespec="seconds"),
         "model": MODEL,
+        "judge": JUDGE_MODEL,
         "commit": git("rev-parse", "--short", "HEAD"),
-        "unsaved_changes": bool(git("status", "--porcelain", "--", "agent", "runbooks", "evals/cases.json", "evals/run.py")),
+        "unsaved_changes": bool(git("status", "--porcelain", "--", "agent", "runbooks", "evals/cases.json", "evals/run.py", "evals/judge.py")),
         "results": results,
     }
     folder.mkdir(exist_ok=True)
